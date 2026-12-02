@@ -1,0 +1,28 @@
+# Secretos y entorno
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Datos (términos de uso de football-data.co.uk, ver D-016)
+data/raw/
+
+# Front
+node_modules/
+.next/
+
+# Sistema
+.DS_Store
+Thumbs.db
