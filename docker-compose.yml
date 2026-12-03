@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:17
+    container_name: sincabala-db
+    environment:
+      POSTGRES_USER: sincabala
+      POSTGRES_PASSWORD: sincabala
+      POSTGRES_DB: sincabala
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sincabala"]
+      interval: 5s
+      retries: 5
+
+volumes:
+  pgdata:
