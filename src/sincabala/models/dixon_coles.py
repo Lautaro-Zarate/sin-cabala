@@ -35,7 +35,11 @@ def fit(
     n_teams,
     weights=None,
     fix_rho=None,
+    ridge=0.0,
+    attack_target=None,
+    defense_target=None,
 ) -> DixonColesParams:
+    """`ridge` (kappa) suma kappa/2 * sum((parámetro - objetivo)**2) a la pérdida."""
     home = np.asarray(home_idx, dtype=int)
     away = np.asarray(away_idx, dtype=int)
     x = np.asarray(home_goals, dtype=float)
@@ -44,6 +48,11 @@ def fit(
     w = np.ones_like(x) if weights is None else np.asarray(weights, dtype=float)
 
     _validate(home, away, x, y, s, w, n_teams)
+
+    target_a = np.zeros(n_teams) if attack_target is None else np.asarray(attack_target, float)
+    target_d = np.zeros(n_teams) if defense_target is None else np.asarray(defense_target, float)
+    if ridge < 0 or target_a.shape != (n_teams,) or target_d.shape != (n_teams,):
+        raise ValueError("ridge u objetivos inválidos")
 
     used = w > 0
     fit_delta = bool(np.any(s[used] == 1))
@@ -111,6 +120,11 @@ def fit(
         g_attack = np.bincount(home, g_lam, n_teams) + np.bincount(away, g_mu, n_teams)
         g_defense = -np.bincount(away, g_lam, n_teams) - np.bincount(home, g_mu, n_teams)
 
+        diff_a, diff_d = attack - target_a, defense - target_d
+        penalty = 0.5 * ridge * (diff_a @ diff_a + diff_d @ diff_d)
+        g_attack -= ridge * diff_a
+        g_defense -= ridge * diff_d
+
         grad = [
             [g_lam.sum() + g_mu.sum()],
             g_attack[:-1] - g_attack[-1],
@@ -122,7 +136,7 @@ def fit(
         if fix_rho is None:
             grad.append([np.sum(w * g_rho)])
 
-        return -(ll - constant) / scale, -np.concatenate(grad) / scale
+        return -(ll - constant - penalty) / scale, -np.concatenate(grad) / scale
 
     theta0 = [0.0] * (1 + 2 * k) + [0.2]
     theta0[0] = np.log(max(np.average(np.concatenate([x, y]), weights=np.tile(w, 2)), 0.1))
@@ -146,6 +160,8 @@ def fit(
         raise RuntimeError(f"Dixon-Coles no convergió: {result.message}")
 
     c, attack, defense, gamma, delta, rho = unpack(result.x)
+    diff_a, diff_d = attack - target_a, defense - target_d
+    penalty = 0.5 * ridge * (diff_a @ diff_a + diff_d @ diff_d)
     return DixonColesParams(
         c=float(c),
         attack=attack,
@@ -154,7 +170,7 @@ def fit(
         delta=float(delta),
         rho=float(rho),
         converged=True,
-        log_likelihood=float(-result.fun * scale),
+        log_likelihood=float(-result.fun * scale + penalty),
     )
 
 
