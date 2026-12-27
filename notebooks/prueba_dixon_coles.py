@@ -4,6 +4,7 @@ import pandas as pd
 from sincabala.db.session import engine
 from sincabala.models.data import load_finished_matches
 from sincabala.models.dixon_coles import fit
+from sincabala.models.scores import expected_goals, markets, promoted_prior, score_matrix
 
 TRAIN = ["2016/17", "2017/18", "2018/19"]
 
@@ -39,3 +40,12 @@ tabla = pd.DataFrame(
     }
 ).sort_values("total", ascending=False)
 print(tabla.round(3).to_string(index=False))
+
+prior = promoted_prior(p, df.season, df.home_team_id.map(index), df.away_team_id.map(index))
+print("prior ascendidos:", np.round(prior, 3))
+
+ids = {name: index[t] for t, name in names.items()}
+lam, mu = expected_goals(p, ids["Manchester City"], ids["Huddersfield Town"])
+m = score_matrix(lam, mu, p.rho)
+print(f"lambda={lam:.2f} mu={mu:.2f}")
+print({k: round(v, 3) for k, v in markets(m).items()})
