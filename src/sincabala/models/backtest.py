@@ -10,6 +10,11 @@ from sincabala.models.scores import expected_goals, markets, promoted_prior, sco
 SIN_PUBLICO_DESDE, SIN_PUBLICO_HASTA = "2020-06-17", "2021-05-23"
 
 
+# D-027
+HALF_LIFE_DAYS = 730
+RIDGE = 5.0
+
+
 def sin_publico_flag(dates: pd.Series) -> np.ndarray:
     return dates.between(SIN_PUBLICO_DESDE, SIN_PUBLICO_HASTA).to_numpy().astype(int)
 
@@ -52,7 +57,7 @@ def _season_prior(finished, season_teams):
     return float(params.attack[relegated].mean()), float(params.defense[relegated].mean())
 
 
-def walk_forward(df, eval_seasons, half_life=None, ridge=1.0) -> pd.DataFrame:
+def walk_forward(df, eval_seasons, half_life=HALF_LIFE_DAYS, ridge=RIDGE) -> pd.DataFrame:
     """Predice `eval_seasons` reajustando antes de cada día con partidos.
 
     half_life en días (None = sin decaimiento). La lista de equipos de cada
