@@ -18,6 +18,14 @@ from sqlalchemy.engine import Engine
 
 HOME, DRAW, AWAY = 0, 1, 2
 
+# D-023
+SIN_PUBLICO_DESDE, SIN_PUBLICO_HASTA = "2020-06-17", "2021-05-23"
+
+
+def sin_publico_flag(dates: pd.Series) -> np.ndarray:
+    return dates.between(SIN_PUBLICO_DESDE, SIN_PUBLICO_HASTA).to_numpy().astype(int)
+
+
 _QUERY = text(
     """
     SELECT

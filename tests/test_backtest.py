@@ -61,3 +61,17 @@ def test_mas_ridge_acerca_al_objetivo():
     loose, tight = fit(*args, ridge=1), fit(*args, ridge=500)
     assert np.abs(tight.attack).max() < np.abs(loose.attack).max()
     assert loose.log_likelihood > tight.log_likelihood
+
+
+def test_sin_delta_equivale_a_no_marcar_ningun_partido():
+    df = _liga()  # 2016/17 y 2017/18: ningún partido cae en la ventana de D-023
+    # Corrida 3 años, la segunda temporada cae entera sin público
+    covid = df.assign(match_date=df.match_date + pd.Timedelta(weeks=156))
+    args = {"eval_seasons": ["2017/18"], "half_life": 365, "ridge": 5}
+
+    base = walk_forward(df, **args)
+    sin_delta = walk_forward(covid, **args, use_delta=False)
+    con_delta = walk_forward(covid, **args)
+
+    np.testing.assert_allclose(sin_delta[PROBS], base[PROBS])
+    assert not np.allclose(con_delta[PROBS], base[PROBS])
