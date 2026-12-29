@@ -9,6 +9,7 @@ from sincabala.models.elo import (
     goal_diff_multiplier,
     outcome_probs,
     run_elo,
+    walk_forward_elo,
 )
 
 
@@ -176,3 +177,47 @@ def test_fit_rejects_bad_inputs():
         fit_elo(df, ["1999/00"])
     with pytest.raises(ValueError):
         fit_elo(df, sorted(df.season.unique()), burn_in_seasons=2)
+
+
+def test_walk_forward_first_season_equals_fit_on_previous_ones():
+    df = make_league(n_teams=8, n_seasons=4)
+    s = sorted(df.season.unique())
+    preds, fits = walk_forward_elo(df, s[2:])
+
+    manual = fit_elo(df, s[:2])
+    out, _ = run_elo(df[df.season <= s[2]], manual.params)
+    cols = ["p_home", "p_draw", "p_away"]
+    np.testing.assert_array_equal(
+        preds.loc[preds.season == s[2], cols], out.loc[out.season == s[2], cols]
+    )
+    assert fits.season.tolist() == s[2:]
+    assert fits.train_seasons.tolist() == [2, 3]  # la ventana crece
+
+
+def test_walk_forward_no_leakage():
+    df = make_league(n_teams=8, n_seasons=4)
+    s = sorted(df.season.unique())
+    dates = np.sort(df[df.season == s[2]].match_date.unique())
+    cut = dates[len(dates) // 2]
+    altered = df.copy()
+    altered.loc[altered.match_date >= cut, ["home_goals", "away_goals"]] = [7, 0]
+    altered["outcome"] = _outcome(altered.home_goals.to_numpy(), altered.away_goals.to_numpy())
+
+    base, base_fits = walk_forward_elo(df, s[2:])
+    alt, alt_fits = walk_forward_elo(altered, s[2:])
+
+    cols = ["p_home", "p_draw", "p_away"]
+    upto = base.match_date <= cut
+    np.testing.assert_array_equal(base.loc[upto, cols], alt.loc[upto, cols])
+    # Los params de la temporada del corte salen solo de temporadas anteriores
+    pd.testing.assert_series_equal(base_fits.iloc[0], alt_fits.iloc[0])
+    assert not np.allclose(base.loc[~upto, cols], alt.loc[~upto, cols])
+
+
+def test_walk_forward_rejects_insufficient_history():
+    df = make_league(n_teams=8, n_seasons=3)
+    s = sorted(df.season.unique())
+    with pytest.raises(ValueError):
+        walk_forward_elo(df, [s[1]])  # solo una temporada previa: toda sería burn-in
+    with pytest.raises(ValueError):
+        walk_forward_elo(df, ["2040/41"])

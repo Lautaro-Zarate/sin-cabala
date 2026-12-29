@@ -259,3 +259,48 @@ def fit_elo(
     freq = np.bincount(outcome, minlength=3) / len(outcome)
     clim = float(-np.sum(freq[freq > 0] * np.log(freq[freq > 0])))
     return EloFit(best, float(res.fun), clim, int(scored.sum()), int(res.nfev), bool(res.success))
+
+
+# --------------------------------------------------------------------------
+# elo-v2: ventana expansiva (D-028)
+# --------------------------------------------------------------------------
+
+
+def walk_forward_elo(
+    df: pd.DataFrame,
+    eval_seasons: Iterable[str],
+    burn_in_seasons: int = 1,
+    base: EloParams | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """elo-v2: antes de cada temporada evaluada reajusta los hiperparámetros con
+    TODAS las temporadas anteriores. Los ratings se siguen actualizando por día.
+
+    `df` debe traer la historia completa. Devuelve (predicciones de las
+    temporadas evaluadas, un ajuste por temporada).
+    """
+    seasons = sorted(df["season"].unique())
+    preds, fits = [], []
+    for season in sorted(eval_seasons):
+        if season not in seasons:
+            raise ValueError(f"No hay datos de la temporada {season}")
+        previous = seasons[: seasons.index(season)]
+        if len(previous) <= burn_in_seasons:
+            raise ValueError(f"{season} no tiene historia suficiente para ajustar")
+
+        fit = fit_elo(df, previous, burn_in_seasons=burn_in_seasons, base=base)
+        # Se corre desde el principio para que los ratings salgan de los mismos params
+        out, _ = run_elo(df[df["season"] <= season], fit.params)
+        preds.append(out[out["season"] == season])
+        fits.append(
+            {
+                "season": season,
+                "train_seasons": len(previous),
+                "k": fit.params.k,
+                "hfa": fit.params.hfa,
+                "draw_c": fit.params.draw_c,
+                "season_regression": fit.params.season_regression,
+                "train_log_loss": fit.log_loss,
+                "converged": fit.converged,
+            }
+        )
+    return pd.concat(preds, ignore_index=True), pd.DataFrame(fits)
